@@ -142,7 +142,7 @@ public class WeatherDataCollector extends JFrame {
     private String[] fetchWeatherData(String city) {
         try {
             String urlStr = "https://api.openweathermap.org/data/2.5/weather?q=" + city + "&appid=" + API_KEY + "&units=metric";
-            URL url = new URL(urlStr);
+            URL url = new java.net.URI(urlStr).toURL();
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
 
