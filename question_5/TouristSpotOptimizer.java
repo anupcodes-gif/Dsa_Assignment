@@ -8,7 +8,7 @@ import java.util.List;
 
 class Spot {
     String name;
-    double lat, lon, fee, timeToVisitHours = 2.0; 
+    double lat, lon, fee, timeToVisitHours = 2.0;
     List<String> tags;
 
     public Spot(String name, double lat, double lon, double fee, String tags) {
@@ -111,12 +111,25 @@ public class TouristSpotOptimizer extends JFrame {
         add(splitPane, BorderLayout.CENTER);
     }
 
+    private String[] parseCsvLine(String line) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        boolean inQuotes = false;
+        for (char c : line.toCharArray()) {
+            if (c == '"') { inQuotes = !inQuotes; }
+            else if (c == ',' && !inQuotes) { tokens.add(sb.toString()); sb.setLength(0); }
+            else { sb.append(c); }
+        }
+        tokens.add(sb.toString());
+        return tokens.toArray(new String[0]);
+    }
+
     private void loadData() {
         try (BufferedReader br = new BufferedReader(new FileReader("sample_tourist_spots.csv"))) {
             String line;
-            br.readLine(); 
-            while ((line = br.readLine()) != null) {
-                String[] vals = line.split(",");
+            br.readLine();
+            while ((line = br.readLine()) != null && !line.isBlank()) {
+                String[] vals = parseCsvLine(line);
                 if (vals.length >= 7) {
                     spots.add(new Spot(vals[0], Double.parseDouble(vals[1]), Double.parseDouble(vals[2]), Double.parseDouble(vals[3]), vals[6]));
                 }
@@ -141,7 +154,10 @@ public class TouristSpotOptimizer extends JFrame {
         itinerary.clear();
         double currentCost = 0;
         double currentTime = 0;
-        Spot currentLoc = unvisited.get(0); 
+        Spot currentLoc = unvisited.remove(0);
+        itinerary.add(currentLoc);
+        currentCost += currentLoc.fee;
+        currentTime += currentLoc.timeToVisitHours;
         
         StringBuilder sbHeuristic = new StringBuilder("--- HEURISTIC SOLUTION (GREEDY) ---\n");
         
@@ -190,7 +206,7 @@ public class TouristSpotOptimizer extends JFrame {
     }
 
     private void runBruteForce(double maxBudget, double maxTime, List<String> userTags) {
-        StringBuilder sbBrute = new StringBuilder("--- BRUTE FORCE SOLUTION (EXACT) ---\n");
+        StringBuilder sbBrute = new StringBuilder("--- BRUTE FORCE SOLUTION (Comparing all " + spots.size() + " spots) ---\n");
         List<List<Spot>> allPaths = new ArrayList<>();
         generatePermutations(spots, new ArrayList<>(), allPaths);
 
@@ -203,9 +219,15 @@ public class TouristSpotOptimizer extends JFrame {
             double time = 0;
             int tagsMatched = 0;
             Spot cur = path.get(0);
+            cost += cur.fee;
+            time += cur.timeToVisitHours;
+            for (String t : cur.tags) if (userTags.contains(t.trim())) tagsMatched++;
 
             List<Spot> validPath = new ArrayList<>();
-            for (Spot s : path) {
+            validPath.add(cur);
+
+            for (int i = 1; i < path.size(); i++) {
+                Spot s = path.get(i);
                 double tCost = dist(cur, s) * 50;
                 double tTime = dist(cur, s) * 0.5;
 
@@ -227,10 +249,13 @@ public class TouristSpotOptimizer extends JFrame {
 
         if (bestPath != null) {
             for (Spot s : bestPath) sbBrute.append("-> ").append(s.name).append("\n");
-            sbBrute.append(String.format("\nTOTAL BRUTE FORCE: %d Spots | Matched Tags: %d | Cost: Rs%.1f\n", bestPath.size(), maxMatchedTags, minCost));
-            sbBrute.append("\nTrade-off Analysis:\nHeuristic is O(N^2) but Brute-Force is O(N!). Brute force guarantees global optimality but is unscalable beyond 10 points.");
+            sbBrute.append(String.format("\nTOTAL BRUTE FORCE: %d Spots | Matched Tags: %d | Cost: Rs%.1f\n",
+                bestPath.size(), maxMatchedTags, minCost));
         }
-        
+        sbBrute.append("\n--- Accuracy vs Performance Trade-off ---\n");
+        sbBrute.append("Heuristic (Greedy): O(N^2) — fast, near-optimal. May miss a globally better route.\n");
+        sbBrute.append("Brute Force:        O(N!) — exact optimal, but unscalable (5 spots = 120 paths, 10 spots = 3.6M paths).\n");
+        sbBrute.append("For Nepal tourism scenarios (20+ spots), heuristic is the practical choice.\n");
         resultArea.append(sbBrute.toString());
     }
 

@@ -41,7 +41,6 @@ public class HydropowerPlant {
 
         TreeNode root1 = new TreeNode(1, new TreeNode(2), new TreeNode(3));
         System.out.println(plant.maxPathSum(root1)); 
-
         TreeNode root2 = new TreeNode(-10);
         root2.left = new TreeNode(9);
         root2.right = new TreeNode(20);
